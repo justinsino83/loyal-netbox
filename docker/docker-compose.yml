@@ -1,0 +1,77 @@
+# NetBox Docker Compose 配置
+# 使用方式: docker-compose up -d
+
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: netbox-postgres
+    environment:
+      POSTGRES_USER: netbox
+      POSTGRES_PASSWORD: netbox123
+      POSTGRES_DB: netbox
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres-init/init-netbox-db.sql:/docker-entrypoint-initdb.d/init-netbox-db.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U netbox -d netbox"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: netbox-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+  netbox:
+    image: netboxcommunity/netbox:v4.5-3.0
+    container_name: netbox
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432
+      - DATABASE_NAME=netbox
+      - DATABASE_USER=netbox
+      - DATABASE_PASSWORD=netbox123
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=
+      - SECRET_KEY=your-secret-key-here-change-in-production
+      - ALLOWED_HOSTS=localhost,127.0.0.1,netbox.local
+      - LOGIN_REQUIRED=False
+      - DEFAULT_LANGUAGE=zh-hans
+    ports:
+      - "8000:8000"
+    volumes:
+      - netbox_media:/opt/netbox/netbox/media
+      - netbox_static:/opt/netbox/netbox/static
+      - ./docker/custom_scripts:/opt/netbox/custom_scripts:ro
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  netbox_media:
+  netbox_static:
+
+networks:
+  default:
+    name: netbox-network

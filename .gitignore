@@ -1,0 +1,109 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+eggs/
+.eggs/
+*.egg
+
+# Virtual Environment
+venv/
+venv_new/
+ENV/
+env/
+.venv/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# NetBox specific
+media/
+netbox/media/
+static/
+netbox/static/
+project-static/
+reports/
+scripts/local/
+scripts/*.pyc
+
+# Database backups
+*.dump
+*.backup
+*.sql.bak
+
+# Logs
+*.log
+logfile*
+*.err
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Git
+.git/
+.gitignore is tracked
+
+# Docker
+.docker/
+
+# Node (if any)
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Temporary files
+*.tmp
+*.temp
+temp/
+tmp/
+
+# Localization (large files)
+# translations/*.mo
+# translations/*.po
+
+# Configuration secrets (keep example)
+# configuration.py
+netbox/netbox/configuration.py
+!netbox/netbox/configuration_example.py
+
+# Test coverage
+htmlcov/
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# pip log
+pip-log.txt
+pip-delete-this-directory.txt
+
+# celery beat schedule
+celerybeat-schedule
+celerybeat.pid
+
+# sqlite (if used)
+*.db
+*.sqlite
+
+# Environment variables
+.env
+.env.local
+.env.*.local

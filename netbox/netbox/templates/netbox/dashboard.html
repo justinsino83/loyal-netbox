@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetBox 数据看板</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            background: #1a1a2e; 
+            color: #eee;
+            min-height: 100vh;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 { font-size: 24px; font-weight: 600; }
+        .header .subtitle { font-size: 14px; opacity: 0.85; }
+        .updated { font-size: 12px; opacity: 0.7; }
+        
+        .summary-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            padding: 20px 30px;
+        }
+        .summary-card {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            border: 1px solid #0f3460;
+            transition: transform 0.2s;
+        }
+        .summary-card:hover { transform: translateY(-2px); border-color: #667eea; }
+        .summary-card .number {
+            font-size: 36px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .summary-card .label {
+            font-size: 13px;
+            color: #aaa;
+            margin-top: 6px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            padding: 0 30px 30px;
+        }
+        .chart-card {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #0f3460;
+        }
+        .chart-card h3 {
+            font-size: 15px;
+            color: #aaa;
+            margin-bottom: 16px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .chart-container { position: relative; height: 260px; }
+        
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            padding: 0 30px 30px;
+        }
+        .info-card {
+            background: #16213e;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #0f3460;
+        }
+        .info-card h3 {
+            font-size: 15px;
+            color: #aaa;
+            margin-bottom: 16px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .info-list { list-style: none; }
+        .info-list li {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #0f3460;
+            font-size: 14px;
+        }
+        .info-list li:last-child { border-bottom: none; }
+        .info-list .name { color: #ddd; }
+        .info-list .count { color: #667eea; font-weight: 600; }
+        
+        .loading {
+            text-align: center;
+            padding: 60px;
+            font-size: 18px;
+            color: #667eea;
+        }
+        
+        .refresh-btn {
+            background: #667eea;
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .refresh-btn:hover { background: #764ba2; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <h1>📊 NetBox 数据看板</h1>
+            <div class="subtitle">实时基础设施数据可视化</div>
+        </div>
+        <div>
+            <button class="refresh-btn" onclick="loadData()">🔄 刷新</button>
+            <span class="updated" id="updated"></span>
+        </div>
+    </div>
+    
+    <div class="loading" id="loading">加载中...</div>
+    
+    <div id="content" style="display:none">
+        <!-- Summary Cards -->
+        <div class="summary-bar">
+            <div class="summary-card">
+                <div class="number" id="sites-total">-</div>
+                <div class="label">站点 Sites</div>
+            </div>
+            <div class="summary-card">
+                <div class="number" id="devices-total">-</div>
+                <div class="label">设备 Devices</div>
+            </div>
+            <div class="summary-card">
+                <div class="number" id="vms-total">-</div>
+                <div class="label">虚拟机 VMs</div>
+            </div>
+            <div class="summary-card">
+                <div class="number" id="prefixes-total">-</div>
+                <div class="label">IP前缀 Prefixes</div>
+            </div>
+            <div class="summary-card">
+                <div class="number" id="ips-total">-</div>
+                <div class="label">IP地址 IPs</div>
+            </div>
+            <div class="summary-card">
+                <div class="number" id="vlans-total">-</div>
+                <div class="label">VLANs</div>
+            </div>
+            <div class="summary-card">
+                <div class="number" id="clusters-total">-</div>
+                <div class="label">集群 Clusters</div>
+            </div>
+            <div class="summary-card">
+                <div class="number" id="circuits-total">-</div>
+                <div class="label">电路 Circuits</div>
+            </div>
+        </div>
+        
+        <!-- Charts -->
+        <div class="charts-grid">
+            <div class="chart-card">
+                <h3>站点状态分布</h3>
+                <div class="chart-container"><canvas id="siteStatusChart"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <h3>设备状态分布</h3>
+                <div class="chart-container"><canvas id="deviceStatusChart"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <h3>设备厂商分布</h3>
+                <div class="chart-container"><canvas id="deviceMfrChart"></canvas></div>
+            </div>
+            <div class="chart-card">
+                <h3>VM状态分布</h3>
+                <div class="chart-container"><canvas id="vmStatusChart"></canvas></div>
+            </div>
+        </div>
+        
+        <!-- Info Lists -->
+        <div class="info-grid">
+            <div class="info-card">
+                <h3>设备角色分布</h3>
+                <ul class="info-list" id="deviceRolesList"></ul>
+            </div>
+            <div class="info-card">
+                <h3>IP分配情况</h3>
+                <ul class="info-list" id="ipStatsList"></ul>
+            </div>
+            <div class="info-card">
+                <h3>IP版本分布</h3>
+                <div class="chart-container" style="height:180px"><canvas id="ipVersionChart"></canvas></div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const COLORS = [
+            '#667eea', '#764ba2', '#f093fb', '#f5576c', '#4facfe', '#00f2fe',
+            '#43e97b', '#38f9d7', '#ff9a9e', '#ffecd2', '#a8edea', '#fed6e3',
+            '#d299c2', '#fef9d7', '#89f7fe', '#66a6ff', '#c2e9fb', '#e0c3fc'
+        ];
+        
+        let charts = {};
+        
+        async function loadData() {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('content').style.display = 'none';
+            
+            try {
+                const resp = await fetch('/dashboard/data/');
+                const data = await resp.json();
+                renderDashboard(data);
+            } catch (e) {
+                alert('加载失败: ' + e);
+            }
+            
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('content').style.display = 'block';
+            document.getElementById('updated').textContent = '更新: ' + new Date().toLocaleTimeString('zh-CN');
+        }
+        
+        function renderDashboard(data) {
+            // Summary numbers
+            document.getElementById('sites-total').textContent = data.dcim.sites.total;
+            document.getElementById('devices-total').textContent = data.dcim.devices.total;
+            document.getElementById('vms-total').textContent = data.virtualization.virtual_machines;
+            document.getElementById('prefixes-total').textContent = data.ipam.prefixes;
+            document.getElementById('ips-total').textContent = data.ipam.ip_addresses;
+            document.getElementById('vlans-total').textContent = data.ipam.vlans;
+            document.getElementById('clusters-total').textContent = data.virtualization.clusters;
+            document.getElementById('circuits-total').textContent = data.circuits.circuits;
+            
+            // Site status chart
+            const siteStatus = data.dcim.sites;
+            const siteLabels = ['Active', 'Planned', 'Reserved', 'Deprecated'];
+            const siteValues = [siteStatus.active, siteStatus.planned, siteStatus.reserved, siteStatus.deprecated];
+            renderPie('siteStatusChart', siteLabels, siteValues);
+            
+            // Device status chart
+            const deviceByStatus = data.dcim.devices.by_status;
+            if (Object.keys(deviceByStatus).length > 0) {
+                renderPie('deviceStatusChart', Object.keys(deviceByStatus), Object.values(deviceByStatus));
+            }
+            
+            // Device manufacturer chart
+            const deviceByMfr = data.dcim.devices.by_manufacturer;
+            if (Object.keys(deviceByMfr).length > 0) {
+                renderBar('deviceMfrChart', Object.keys(deviceByMfr), Object.values(deviceByMfr));
+            }
+            
+            // VM status chart
+            const vmLabels = ['Running', 'Stopped'];
+            const vmValues = [data.virtualization.vms_running, data.virtualization.vms_stopped];
+            renderPie('vmStatusChart', vmLabels, vmValues);
+            
+            // IP version chart
+            renderPie('ipVersionChart', ['IPv4', 'IPv6'], [data.ipam.prefixes_ipv4, data.ipam.prefixes_ipv6]);
+            
+            // Device roles list
+            const rolesList = document.getElementById('deviceRolesList');
+            rolesList.innerHTML = '';
+            const roles = data.dcim.devices.by_role;
+            Object.entries(roles).sort((a,b) => b[1]-a[1]).forEach(([name, count]) => {
+                rolesList.innerHTML += `<li><span class="name">${name}</span><span class="count">${count}</span></li>`;
+            });
+            
+            // IP stats
+            const ipList = document.getElementById('ipStatsList');
+            ipList.innerHTML = `
+                <li><span class="name">总IP地址</span><span class="count">${data.ipam.ip_addresses}</span></li>
+                <li><span class="name">已分配</span><span class="count">${data.ipam.ip_addresses_assigned}</span></li>
+                <li><span class="name">可用</span><span class="count">${data.ipam.ip_addresses_available}</span></li>
+                <li><span class="name">利用率</span><span class="count">${data.ipam.ip_addresses > 0 ? Math.round(data.ipam.ip_addresses_assigned / data.ipam.ip_addresses * 100) : 0}%</span></li>
+            `;
+        }
+        
+        function renderPie(canvasId, labels, values) {
+            const ctx = document.getElementById(canvasId);
+            if (charts[canvasId]) charts[canvasId].destroy();
+            charts[canvasId] = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: values,
+                        backgroundColor: COLORS.slice(0, labels.length),
+                        borderWidth: 0,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right', labels: { color: '#ccc', font: { size: 11 } } }
+                    }
+                }
+            });
+        }
+        
+        function renderBar(canvasId, labels, values) {
+            const ctx = document.getElementById(canvasId);
+            if (charts[canvasId]) charts[canvasId].destroy();
+            charts[canvasId] = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '设备数',
+                        data: values,
+                        backgroundColor: COLORS[0],
+                        borderRadius: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: { grid: { color: '#333' }, ticks: { color: '#aaa' } },
+                        y: { grid: { display: false }, ticks: { color: '#ccc' } }
+                    }
+                }
+            });
+        }
+        
+        // Load on page ready
+        loadData();
+        
+        // Auto refresh every 60 seconds
+        setInterval(loadData, 60000);
+    </script>
+</body>
+</html>
